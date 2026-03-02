@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>회사 공지 캘린더</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f3ef;
+    --surface: #ffffff;
+    --surface2: #faf9f7;
+    --border: #e8e4dc;
+    --text: #1a1814;
+    --text-sub: #7a756e;
+    --accent: #2d6a4f;
+    --accent-light: #d8ede3;
+    --accent2: #e07b39;
+    --accent2-light: #fde8d8;
+    --shadow: 0 2px 12px rgba(0,0,0,0.07);
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Noto Sans KR', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; padding: 32px 24px; }
+  .container { max-width: 1060px; margin: 0 auto; }
+
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; }
+  .header-left { display: flex; align-items: center; gap: 16px; }
+  .logo { width: 40px; height: 40px; background: var(--accent); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-size: 18px; }
+  .title-block h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.5px; }
+  .title-block p { font-size: 12px; color: var(--text-sub); margin-top: 2px; }
+  .btn-add { background: var(--accent); color: white; border: none; padding: 10px 20px; border-radius: 8px; font-size: 13px; font-family: inherit; font-weight: 500; cursor: pointer; display: flex; align-items: center; gap: 6px; transition: all 0.2s; }
+  .btn-add:hover { background: #235c42; transform: translateY(-1px); box-shadow: 0 4px 12px rgba(45,106,79,0.3); }
+
+  .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+  .month-title { font-size: 26px; font-weight: 700; letter-spacing: -1px; }
+  .month-title span { color: var(--accent); font-family: 'DM Mono', monospace; font-size: 22px; }
+  .nav-btns { display: flex; gap: 8px; align-items: center; }
+  .btn-nav { width: 36px; height: 36px; border: 1.5px solid var(--border); background: var(--surface); border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; align-items: center; justify-content: center; transition: all 0.15s; color: var(--text); }
+  .btn-nav:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+  .btn-today { padding: 0 14px; width: auto; font-size: 12px; font-family: inherit; font-weight: 500; }
+
+  .calendar { background: var(--surface); border-radius: 16px; border: 1.5px solid var(--border); overflow: hidden; box-shadow: var(--shadow); }
+  .weekdays { display: grid; grid-template-columns: repeat(7, 1fr); background: var(--surface2); border-bottom: 1.5px solid var(--border); }
+  .weekday { text-align: center; padding: 12px 0; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--text-sub); }
+  .weekday:first-child { color: #c0392b; }
+  .weekday:last-child { color: #3498db; }
+
+  .week-row { display: grid; grid-template-columns: repeat(7, 1fr); border-bottom: 1px solid var(--border); position: relative; }
+  .week-row:last-child { border-bottom: none; }
+
+  .day-cell { min-height: 120px; border-right: 1px solid var(--border); cursor: pointer; transition: background 0.12s; position: relative; }
+  .day-cell:last-child { border-right: none; }
+  .day-cell:hover { background: var(--surface2); }
+  .day-cell:hover .day-add-hint { opacity: 1; }
+
+  .day-top { padding: 8px 10px 4px; display: flex; align-items: center; justify-content: space-between; }
+  .day-num { font-size: 13px; font-weight: 600; font-family: 'DM Mono', monospace; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
+  .day-cell.today .day-num { background: var(--accent); color: white; font-weight: 700; }
+  .day-cell.other-month .day-num { color: #ccc; }
+  .day-cell.sunday .day-num { color: #c0392b; }
+  .day-cell.saturday .day-num { color: #3498db; }
+  .day-cell.today.sunday .day-num, .day-cell.today.saturday .day-num { color: white; }
+
+  .day-add-hint { width: 18px; height: 18px; background: var(--accent-light); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; color: var(--accent); opacity: 0; transition: opacity 0.15s; }
+
+  .events-layer { position: absolute; top: 38px; left: 0; right: 0; pointer-events: none; }
+
+  .event-bar { position: absolute; height: 22px; font-size: 11px; font-weight: 500; display: flex; align-items: center; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; pointer-events: all; transition: filter 0.12s; z-index: 2; border-radius: 4px; }
+  .event-bar:hover { filter: brightness(0.88); }
+
+  .bar-cat-0 { background: #2d6a4f; color: white; }
+  .bar-cat-1 { background: #e07b39; color: white; }
+  .bar-cat-2 { background: #3949ab; color: white; }
+  .bar-cat-3 { background: #c2185b; color: white; }
+
+  .layout { display: grid; grid-template-columns: 1fr 280px; gap: 20px; margin-top: 20px; }
+  .upcoming { background: var(--surface); border-radius: 16px; border: 1.5px solid var(--border); padding: 20px; box-shadow: var(--shadow); }
+  .upcoming h3 { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; color: var(--text-sub); text-transform: uppercase; margin-bottom: 16px; }
+  .upcoming-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .upcoming-item:last-child { border-bottom: none; }
+  .upcoming-item:hover .upcoming-title { color: var(--accent); }
+  .upcoming-date-block { width: 38px; text-align: center; flex-shrink: 0; }
+  .uday { font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 700; line-height: 1; color: var(--accent); }
+  .umonth { font-size: 10px; color: var(--text-sub); text-transform: uppercase; }
+  .upcoming-info { flex: 1; min-width: 0; }
+  .upcoming-title { font-size: 13px; font-weight: 500; }
+  .upcoming-meta { font-size: 11px; color: var(--text-sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cat-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .empty-state { text-align: center; padding: 32px 0; color: var(--text-sub); font-size: 13px; }
+  .empty-state .icon { font-size: 28px; margin-bottom: 8px; }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center; z-index: 100; opacity: 0; pointer-events: none; transition: opacity 0.2s; backdrop-filter: blur(2px); }
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+  .modal { background: var(--surface); border-radius: 18px; padding: 28px; width: 430px; box-shadow: 0 20px 60px rgba(0,0,0,0.15); transform: translateY(16px); transition: transform 0.2s; max-height: 90vh; overflow-y: auto; }
+  .modal-overlay.open .modal { transform: translateY(0); }
+  .modal h2 { font-size: 17px; font-weight: 700; margin-bottom: 20px; }
+
+  .field { margin-bottom: 14px; }
+  .field label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; color: var(--text-sub); display: block; margin-bottom: 6px; }
+  .field input, .field textarea { width: 100%; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px; font-family: inherit; font-size: 13px; background: var(--bg); color: var(--text); transition: border-color 0.15s; outline: none; }
+  .field input:focus, .field textarea:focus { border-color: var(--accent); }
+  .field textarea { resize: vertical; min-height: 72px; }
+
+  .range-toggle { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; cursor: pointer; user-select: none; }
+  .range-toggle input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+  .range-toggle span { font-size: 12px; color: var(--text-sub); font-weight: 500; }
+
+  .date-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: end; margin-bottom: 14px; }
+  .date-arrow { font-size: 18px; color: var(--text-sub); padding-bottom: 10px; text-align: center; }
+
+  .cat-options { display: flex; gap: 8px; flex-wrap: wrap; }
+  .cat-option { padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 500; cursor: pointer; border: 2px solid transparent; transition: all 0.15s; }
+  .cat-option.selected { border-color: currentColor; }
+  .cat-opt-0 { background: var(--accent-light); color: var(--accent); }
+  .cat-opt-1 { background: var(--accent2-light); color: var(--accent2); }
+  .cat-opt-2 { background: #e8eaf6; color: #3949ab; }
+  .cat-opt-3 { background: #fce4ec; color: #c2185b; }
+
+  .modal-btns { display: flex; gap: 8px; margin-top: 20px; }
+  .btn-save { flex: 1; background: var(--accent); color: white; border: none; padding: 11px; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.15s; }
+  .btn-save:hover { background: #235c42; }
+  .btn-cancel { background: var(--border); color: var(--text-sub); border: none; padding: 11px 18px; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .btn-cancel:hover { background: #ddd; }
+  .btn-delete { background: #fce4ec; color: #c0392b; border: none; padding: 11px 18px; border-radius: 8px; font-family: inherit; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .btn-delete:hover { background: #f5c6cb; }
+
+  .view-tag { display: inline-block; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; margin-bottom: 14px; color: white; }
+  .view-date { font-family: 'DM Mono', monospace; font-size: 12.5px; color: var(--text-sub); margin-bottom: 10px; line-height: 1.7; }
+  .view-note { font-size: 13px; line-height: 1.7; padding: 12px; background: var(--bg); border-radius: 8px; white-space: pre-wrap; min-height: 60px; }
+
+  @media (max-width: 720px) {
+    .layout { grid-template-columns: 1fr; }
+    body { padding: 16px; }
+    .day-cell { min-height: 88px; }
+    .modal { width: 94vw; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">📋</div>
+      <div class="title-block">
+        <h1>회사 공지 캘린더</h1>
+        <p>기간 이벤트 지원 · OneNote 연동용</p>
+      </div>
+    </div>
+    <button class="btn-add" onclick="openAddModal()">+ 이벤트 추가</button>
+  </div>
+
+  <div class="cal-nav">
+    <div class="month-title" id="monthTitle"></div>
+    <div class="nav-btns">
+      <button class="btn-nav" onclick="changeMonth(-1)">←</button>
+      <button class="btn-nav btn-today" onclick="goToday()">오늘</button>
+      <button class="btn-nav" onclick="changeMonth(1)">→</button>
+    </div>
+  </div>
+
+  <div class="calendar">
+    <div class="weekdays">
+      <div class="weekday">일</div><div class="weekday">월</div>
+      <div class="weekday">화</div><div class="weekday">수</div>
+      <div class="weekday">목</div><div class="weekday">금</div>
+      <div class="weekday">토</div>
+    </div>
+    <div id="calBody"></div>
+  </div>
+
+  <div class="layout">
+    <div></div>
+    <div class="upcoming">
+      <h3>📌 다가오는 일정</h3>
+      <div id="upcomingItems"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <h2 id="modalTitle">📌 이벤트 추가</h2>
+
+    <div class="field">
+      <label>공지 제목</label>
+      <input type="text" id="inputTitle" placeholder="예: 전사 회의, 프로젝트 마감, 워크샵...">
+    </div>
+
+    <label class="range-toggle">
+      <input type="checkbox" id="toggleRange" onchange="toggleRangeUI()">
+      <span>📅 기간 이벤트 (시작일 ~ 종료일)</span>
+    </label>
+
+    <!-- single date -->
+    <div id="singleDate" class="field">
+      <label>날짜</label>
+      <input type="date" id="inputDate">
+    </div>
+
+    <!-- range dates -->
+    <div id="rangeDate" style="display:none">
+      <div class="date-row">
+        <div class="field" style="margin:0">
+          <label>시작일</label>
+          <input type="date" id="inputStart">
+        </div>
+        <div class="date-arrow">→</div>
+        <div class="field" style="margin:0">
+          <label>종료일</label>
+          <input type="date" id="inputEnd">
+        </div>
+      </div>
+      <div style="margin-bottom:14px"></div>
+    </div>
+
+    <div class="field">
+      <label>분류</label>
+      <div class="cat-options" id="catOptions">
+        <div class="cat-option cat-opt-0 selected" data-cat="0" onclick="selectCat(0)">공지</div>
+        <div class="cat-option cat-opt-1" data-cat="1" onclick="selectCat(1)">마감</div>
+        <div class="cat-option cat-opt-2" data-cat="2" onclick="selectCat(2)">회의</div>
+        <div class="cat-option cat-opt-3" data-cat="3" onclick="selectCat(3)">행사</div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label>메모 (선택)</label>
+      <textarea id="inputNote" placeholder="OneNote 링크나 세부 내용..."></textarea>
+    </div>
+
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal('addModal')">취소</button>
+      <button class="btn-save" onclick="saveEvent()">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- View Modal -->
+<div class="modal-overlay" id="viewModal">
+  <div class="modal">
+    <div id="viewContent"></div>
+    <div class="modal-btns">
+      <button class="btn-delete" onclick="deleteCurrentEvent()">삭제</button>
+      <button class="btn-cancel" onclick="closeModal('viewModal')">닫기</button>
+      <button class="btn-save" onclick="editCurrentEvent()">수정</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const CAT_LABELS = ['공지','마감','회의','행사'];
+const CAT_COLORS = ['#2d6a4f','#e07b39','#3949ab','#c2185b'];
+const MONTHS_KO  = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
+const DOW_KO     = ['일','월','화','수','목','금','토'];
+
+let currentYear, currentMonth;
+let events    = JSON.parse(localStorage.getItem('cal_v3') || '[]');
+let selCat    = 0;
+let editingId = null;
+let viewingId = null;
+
+// --- helpers ---
+const toD    = s => new Date(s + 'T00:00:00');
+const toStr  = d => `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+const p2     = n => String(n).padStart(2,'0');
+const todayS = () => toStr(new Date());
+const evS    = ev => toD(ev.startDate);
+const evE    = ev => toD(ev.endDate);
+
+function init() {
+  const t = new Date();
+  currentYear = t.getFullYear(); currentMonth = t.getMonth();
+  render();
+}
+function render() { renderCal(); renderUpcoming(); }
+
+// --- RENDER CALENDAR ---
+function renderCal() {
+  document.getElementById('monthTitle').innerHTML =
+    `<span>${currentYear}</span>년 ${MONTHS_KO[currentMonth]}`;
+
+  const body = document.getElementById('calBody');
+  body.innerHTML = '';
+
+  const firstDow    = new Date(currentYear, currentMonth, 1).getDay();
+  const daysInMonth = new Date(currentYear, currentMonth+1, 0).getDate();
+  const daysInPrev  = new Date(currentYear, currentMonth, 0).getDate();
+
+  // Build grid cells
+  const grid = [];
+  for (let i = firstDow-1; i >= 0; i--) {
+    const date = new Date(currentYear, currentMonth-1, daysInPrev-i);
+    grid.push({ date, other: true });
+  }
+  for (let d = 1; d <= daysInMonth; d++) {
+    grid.push({ date: new Date(currentYear, currentMonth, d), other: false });
+  }
+  while (grid.length % 7) {
+    const last = grid[grid.length-1].date;
+    const nxt  = new Date(last); nxt.setDate(last.getDate()+1);
+    grid.push({ date: nxt, other: true });
+  }
+
+  const todS = todayS();
+
+  for (let wi = 0; wi < grid.length/7; wi++) {
+    const week     = grid.slice(wi*7, wi*7+7);
+    const wStart   = week[0].date;
+    const wEnd     = week[6].date;
+
+    const row = document.createElement('div');
+    row.className = 'week-row';
+
+    // day cells
+    week.forEach(cell => {
+      const ds  = toStr(cell.date);
+      const dow = cell.date.getDay();
+      const dc  = document.createElement('div');
+      dc.className = 'day-cell'
+        + (cell.other ? ' other-month' : '')
+        + (ds === todS  ? ' today'       : '')
+        + (dow === 0    ? ' sunday'      : '')
+        + (dow === 6    ? ' saturday'    : '');
+      dc.innerHTML = `<div class="day-top">
+        <div class="day-num">${cell.date.getDate()}</div>
+        ${!cell.other ? '<div class="day-add-hint">+</div>' : ''}
+      </div>`;
+      if (!cell.other) dc.onclick = () => openAddModal(ds);
+      row.appendChild(dc);
+    });
+
+    // events overlapping this week
+    const weekEvs = events.filter(ev => evS(ev) <= wEnd && evE(ev) >= wStart);
+
+    // lane assignment (greedy interval scheduling)
+    const laneEnd  = [];
+    const assigned = weekEvs.map(ev => {
+      const s = evS(ev);
+      let lane = laneEnd.findIndex(e => e < s);
+      if (lane < 0) { lane = laneEnd.length; }
+      laneEnd[lane] = evE(ev);
+      return { ev, lane };
+    });
+
+    if (assigned.length) {
+      const COL  = 100/7;
+      const layer = document.createElement('div');
+      layer.className = 'events-layer';
+
+      assigned.forEach(({ ev, lane }) => {
+        const s = evS(ev), e = evE(ev);
+        // clamp to this week
+        const visS   = s < wStart ? wStart : s;
+        const visE   = e > wEnd   ? wEnd   : e;
+        const colL   = Math.round((visS - wStart) / 86400000);
+        const colR   = Math.round((visE - wStart) / 86400000);
+        const span   = colR - colL + 1;
+
+        const isFirstSeg = s >= wStart;
+        const isLastSeg  = e <= wEnd;
+
+        // left / width with small insets
+        const GAP   = 3;  // px inset each side
+        const TOTAL = 1060;  // approx px width
+        let leftPct  = colL * COL + (GAP/TOTAL*100);
+        let widthPct = span * COL - (2*GAP/TOTAL*100);
+
+        // round caps: start gets left-radius, end gets right-radius, mid gets none
+        let br = '4px';
+        if (!isFirstSeg && !isLastSeg) br = '0';
+        else if (!isFirstSeg) br = '0 4px 4px 0';
+        else if (!isLastSeg)  br = '4px 0 0 4px';
+
+        const bar = document.createElement('div');
+        bar.className  = `event-bar bar-cat-${ev.cat}`;
+        bar.style.left         = leftPct + '%';
+        bar.style.width        = widthPct + '%';
+        bar.style.top          = (lane * 26 + 2) + 'px';
+        bar.style.borderRadius = br;
+
+        // show label at first visible segment
+        if (isFirstSeg || colL === 0) {
+          bar.textContent = (!isFirstSeg ? '↩ ' : '') + ev.title;
+        }
+
+        bar.onclick = e2 => { e2.stopPropagation(); openViewModal(ev.id); };
+        layer.appendChild(bar);
+      });
+
+      // stretch row to fit all lanes
+      const maxLane  = Math.max(...assigned.map(x => x.lane));
+      const extraPx  = (maxLane+1) * 26 + 10;
+      row.style.minHeight = (120 + extraPx - 36) + 'px';
+      layer.style.minHeight = extraPx + 'px';
+      row.appendChild(layer);
+    }
+
+    body.appendChild(row);
+  }
+}
+
+// --- UPCOMING ---
+function renderUpcoming() {
+  const cont  = document.getElementById('upcomingItems');
+  const todD  = toD(todayS());
+  const list  = events.filter(ev => evE(ev) >= todD)
+                      .sort((a,b) => evS(a)-evS(b))
+                      .slice(0,7);
+
+  if (!list.length) {
+    cont.innerHTML = `<div class="empty-state"><div class="icon">🗓️</div>다가오는 일정이 없습니다</div>`;
+    return;
+  }
+  cont.innerHTML = '';
+  list.forEach(ev => {
+    const s       = evS(ev), e = evE(ev);
+    const isRange = ev.startDate !== ev.endDate;
+    const el      = document.createElement('div');
+    el.className  = 'upcoming-item';
+    el.onclick    = () => openViewModal(ev.id);
+    el.innerHTML  = `
+      <div class="upcoming-date-block">
+        <div class="uday">${p2(s.getDate())}</div>
+        <div class="umonth">${MONTHS_KO[s.getMonth()]}</div>
+      </div>
+      <div class="upcoming-info">
+        <div class="upcoming-title">
+          <span class="cat-dot" style="background:${CAT_COLORS[ev.cat]}"></span>${ev.title}
+        </div>
+        <div class="upcoming-meta">
+          ${CAT_LABELS[ev.cat]}
+          ${isRange ? ` · ~${MONTHS_KO[e.getMonth()]} ${e.getDate()}일` : ''}
+          ${ev.note ? ' · '+ev.note.slice(0,25)+(ev.note.length>25?'…':'') : ''}
+        </div>
+      </div>`;
+    cont.appendChild(el);
+  });
+}
+
+// --- ADD MODAL ---
+function openAddModal(date) {
+  editingId = null; selCat = 0;
+  document.getElementById('modalTitle').textContent = '📌 이벤트 추가';
+  document.getElementById('inputTitle').value = '';
+  document.getElementById('inputNote').value  = '';
+  document.getElementById('inputDate').value  = date || todayS();
+  document.getElementById('inputStart').value = date || todayS();
+  document.getElementById('inputEnd').value   = date || todayS();
+  document.getElementById('toggleRange').checked = false;
+  toggleRangeUI();
+  updateCatUI();
+  openModal('addModal');
+}
+
+function toggleRangeUI() {
+  const on = document.getElementById('toggleRange').checked;
+  document.getElementById('singleDate').style.display = on ? 'none'  : 'block';
+  document.getElementById('rangeDate').style.display  = on ? 'block' : 'none';
+}
+
+function saveEvent() {
+  const title   = document.getElementById('inputTitle').value.trim();
+  const isRange = document.getElementById('toggleRange').checked;
+  let startDate, endDate;
+
+  if (isRange) {
+    startDate = document.getElementById('inputStart').value;
+    endDate   = document.getElementById('inputEnd').value;
+    if (!startDate || !endDate) return alert('시작일과 종료일을 입력해주세요.');
+    if (endDate < startDate)    return alert('종료일이 시작일보다 빠를 수 없습니다.');
+  } else {
+    startDate = endDate = document.getElementById('inputDate').value;
+    if (!startDate) return alert('날짜를 입력해주세요.');
+  }
+  if (!title) return alert('제목을 입력해주세요.');
+
+  const note = document.getElementById('inputNote').value.trim();
+  if (editingId) {
+    const ev = events.find(e => e.id === editingId);
+    if (ev) Object.assign(ev, { startDate, endDate, title, cat: selCat, note });
+  } else {
+    events.push({ id: Date.now().toString(), startDate, endDate, title, cat: selCat, note });
+  }
+  save(); closeModal('addModal'); render();
+}
+
+// --- VIEW MODAL ---
+function openViewModal(id) {
+  viewingId = id;
+  const ev = events.find(e => e.id === id);
+  if (!ev) return;
+  const s = evS(ev), e = evE(ev);
+  const isRange = ev.startDate !== ev.endDate;
+
+  let dateHtml;
+  if (isRange) {
+    const days = Math.round((e-s)/86400000)+1;
+    dateHtml = `${s.getFullYear()}년 ${MONTHS_KO[s.getMonth()]} ${s.getDate()}일 (${DOW_KO[s.getDay()]})<br>
+      → ${e.getFullYear()}년 ${MONTHS_KO[e.getMonth()]} ${e.getDate()}일 (${DOW_KO[e.getDay()]})
+      &nbsp;<span style="color:var(--accent);font-weight:700">${days}일간</span>`;
+  } else {
+    dateHtml = `${s.getFullYear()}년 ${MONTHS_KO[s.getMonth()]} ${s.getDate()}일 (${DOW_KO[s.getDay()]})`;
+  }
+
+  document.getElementById('viewContent').innerHTML = `
+    <div class="view-tag" style="background:${CAT_COLORS[ev.cat]}">${CAT_LABELS[ev.cat]}</div>
+    <h2 style="font-size:18px;font-weight:700;margin-bottom:10px;letter-spacing:-0.5px">${ev.title}</h2>
+    <div class="view-date">📅 ${dateHtml}</div>
+    ${ev.note ? `<div class="view-note">${ev.note}</div>` : ''}
+  `;
+  openModal('viewModal');
+}
+
+function editCurrentEvent() {
+  const ev = events.find(e => e.id === viewingId);
+  if (!ev) return;
+  closeModal('viewModal');
+  editingId = ev.id; selCat = ev.cat;
+  const isRange = ev.startDate !== ev.endDate;
+  document.getElementById('modalTitle').textContent   = '✏️ 이벤트 수정';
+  document.getElementById('inputTitle').value         = ev.title;
+  document.getElementById('inputNote').value          = ev.note || '';
+  document.getElementById('toggleRange').checked      = isRange;
+  document.getElementById('inputDate').value          = ev.startDate;
+  document.getElementById('inputStart').value         = ev.startDate;
+  document.getElementById('inputEnd').value           = ev.endDate;
+  toggleRangeUI(); updateCatUI();
+  openModal('addModal');
+}
+
+function deleteCurrentEvent() {
+  if (!viewingId || !confirm('이 이벤트를 삭제할까요?')) return;
+  events = events.filter(e => e.id !== viewingId);
+  save(); closeModal('viewModal'); render();
+}
+
+function selectCat(n) { selCat = n; updateCatUI(); }
+function updateCatUI() {
+  document.querySelectorAll('.cat-option').forEach(el =>
+    el.classList.toggle('selected', parseInt(el.dataset.cat) === selCat));
+}
+function changeMonth(d) {
+  currentMonth += d;
+  if (currentMonth > 11) { currentMonth = 0; currentYear++; }
+  if (currentMonth < 0)  { currentMonth = 11; currentYear--; }
+  render();
+}
+function goToday() { const t=new Date(); currentYear=t.getFullYear(); currentMonth=t.getMonth(); render(); }
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function save() { localStorage.setItem('cal_v3', JSON.stringify(events)); }
+
+// migrate old data
+['cal_events','cal_events_v2'].forEach(k => {
+  try {
+    const old = JSON.parse(localStorage.getItem(k)||'[]');
+    if (old.length && !events.length) {
+      events = old.map(e => ({...e, startDate: e.startDate||e.date, endDate: e.endDate||e.date}));
+      save();
+    }
+  } catch(e) {}
+});
+
+document.querySelectorAll('.modal-overlay').forEach(el =>
+  el.addEventListener('click', e => { if (e.target===el) el.classList.remove('open'); }));
+
+init();
+</script>
+</body>
+</html>
